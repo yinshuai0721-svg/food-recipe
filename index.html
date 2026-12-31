@@ -1,7 +1,439 @@
-<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Food Recipe 菜谱</title><style>body{font-family:system-ui;background:#fff8f0;color:#3b2314;margin:0;padding:16px}h1{color:#b5502a}input{width:100%;padding:12px;border-radius:12px;border:1px solid #ddd;font-size:16px}.cats{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}button{padding:8px 14px;border-radius:999px;border:1px solid #b5502a;background:#fff;color:#b5502a}button.on{background:#b5502a;color:#fff}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 8px #0001}details{margin-top:8px}a{color:#b5502a}</style></head><body><h1>Food Recipe 菜谱</h1><p id="meta"></p><input id="q" placeholder="搜索 Search..."><div class="cats" id="cats"></div><div class="grid" id="grid"></div><script>
-let R=[],cat='全部';
-fetch('recipes.json').then(r=>r.json()).then(d=>{R=d;meta.textContent=R.length+' recipes · updated daily';cats.innerHTML=['全部',...new Set(R.map(x=>x.category))].map(c=>`<button onclick="setCat('${c}')" class="${c==cat?'on':''}">${c}</button>`).join('');render()});
-function setCat(c){cat=c;document.querySelectorAll('.cats button').forEach(b=>b.classList.toggle('on',b.textContent==c));render()}
-q.oninput=render;
-function render(){let s=q.value.toLowerCase();grid.innerHTML=R.filter(r=>(cat=='全部'||r.category==cat)&&(!s||JSON.stringify(r).toLowerCase().includes(s))).map(r=>`<div class="card"><h3>${r.name}<br><small>${r.nameEn||''}</small></h3><p>${r.category} · ${r.description||''}</p><details><summary>食材 Ingredients</summary><ul>${(r.ingredients||[]).map((x,i)=>`<li>${x} / ${(r.ingredientsEn||[])[i]||''}</li>`).join('')}</ul></details><details><summary>做法 Steps</summary><ol>${(r.steps||[]).map((x,i)=>`<li>${x}<br><small>${(r.stepsEn||[])[i]||''}</small></li>`).join('')}</ol><p>${r.tips||''}</p></details>${r.sourceUrl?`<p><a href="${r.sourceUrl}" target="_blank">原帖 Original post</a> ${r.sourceLabel||''}</p>`:''}</div>`).join('')}
-</script></body></html>
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Food recipe</title>
+<style>
+:root{--bg:#f6f1ea;--surface:#fffdf9;--surface-alt:#f3e7d7;--text:#33231a;--dim:#7d6a5c;--border:#e6d9c8;--accent:#b4491f;--on-accent:#fff7f0;--panel:#38241a;--panel2:#54382a;--panel-accent:#f2b183;--want:#c22e4a;--want-soft:#fbe9ec;
+--shadow:0 1px 2px rgb(80 45 20/.05),0 8px 24px -12px rgb(80 45 20/.22);--shadow-lg:0 2px 4px rgb(80 45 20/.07),0 20px 40px -16px rgb(80 45 20/.34);
+--serif:'Songti SC','Noto Serif SC','STSong','SimSun',serif;--sans:system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#1b130d;--surface:#2a1e15;--surface-alt:#3b2a1e;--text:#f6ecdf;--dim:#c4ab93;--border:#4d3828;--accent:#ec8a5f;--on-accent:#331708;--panel:#2e1d12;--want:#f06a85;--want-soft:#3d1e26}}
+*{box-sizing:border-box}body{font-family:var(--sans);background:var(--bg);color:var(--text);margin:0;font-size:16px;line-height:1.5}
+button{font-family:inherit;cursor:pointer}main{max-width:72rem;margin:0 auto;padding:0 16px 80px}
+@media(min-width:640px){main{padding:0 24px 80px}}
+.serif{font-family:var(--serif)}
+/* Today's Menu */
+.menu{margin-top:16px;border-radius:28px;background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-lg);padding:24px 20px}
+@media(min-width:640px){.menu{margin-top:24px;padding:32px}}
+.menu-top{display:flex;flex-direction:column;gap:16px}
+@media(min-width:640px){.menu-top{flex-direction:row;justify-content:space-between;align-items:flex-start}}
+.menu-title{display:flex;gap:16px;align-items:flex-start}
+.cal{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+.menu h1{font-family:var(--serif);font-size:30px;line-height:38px;margin:0;font-weight:600}
+@media(min-width:640px){.menu h1{font-size:36px;line-height:42px}}
+.menu .sub{margin-top:4px;font-size:14px;opacity:.85}
+.daytabs{display:flex;gap:8px;flex-wrap:wrap}
+.daytabs button{border:0;border-radius:999px;padding:8px 16px;font-size:14px;font-weight:500;background:rgba(255,255,255,.15);color:inherit;white-space:nowrap}
+.daytabs button:hover{background:rgba(255,255,255,.25)}
+.daytabs button.on{background:var(--on-accent);color:var(--accent)}
+.meals{margin-top:24px;display:grid;gap:24px}
+@media(min-width:768px){.meals{grid-template-columns:repeat(3,1fr);gap:20px}}
+.meal h3{margin:0;font-size:18px;font-weight:600;display:flex;gap:8px;align-items:center}
+.meal h3 span{font-size:14px;font-weight:400;opacity:.8}
+.meal .who{margin-top:2px;font-size:13px;opacity:.8}
+.dishrow{width:100%;display:flex;align-items:center;gap:12px;border:0;border-radius:16px;background:rgba(255,255,255,.1);color:inherit;padding:12px 14px;margin-top:10px;text-align:left}
+.dishrow:hover{background:rgba(255,255,255,.2)}
+.dishrow .thumb{width:48px;height:48px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px;overflow:hidden}
+.dishrow .thumb img{width:100%;height:100%;object-fit:cover}
+.dishrow .en{font-size:17px;font-weight:600;line-height:1.35}
+.dishrow .cn{margin-top:2px;font-size:13px;opacity:.8}
+.dishrow .chev{margin-left:auto;opacity:.7;font-size:20px}
+.nothing{margin-top:12px;border-radius:16px;background:rgba(255,255,255,.1);padding:12px 14px;font-size:14px;opacity:.85}
+.menu-search{margin-top:28px;border-top:1px solid rgba(255,255,255,.25);padding-top:24px}
+.searchbox{position:relative}
+.searchbox input{width:100%;border:0;border-radius:999px;background:var(--surface);color:var(--text);padding:14px 48px;font-size:16px;box-shadow:var(--shadow);outline:none}
+.searchbox .icon{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--dim)}
+.searchbox .clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:var(--dim);font-size:16px}
+.search-results{margin-top:10px;display:grid;gap:10px}
+@media(min-width:640px){.search-results{grid-template-columns:1fr 1fr}}
+.search-results .dishrow{margin-top:0}
+.found{margin-top:16px;font-size:14px}
+/* Dashboard */
+.dash{margin-top:24px;border-radius:28px;background:var(--panel);color:#fff;box-shadow:var(--shadow-lg);padding:28px 20px 24px}
+@media(min-width:640px){.dash{margin-top:32px;padding:36px 32px 32px}}
+.eyebrow{font-size:12px;font-weight:500;letter-spacing:.22em;color:var(--panel-accent)}
+.dash h2{font-family:var(--serif);font-size:30px;line-height:38px;margin:10px 0 0;font-weight:600}
+@media(min-width:640px){.dash h2{font-size:36px;line-height:42px}}
+.dash .intro{margin-top:12px;max-width:36rem;font-size:14px;line-height:1.7;color:rgba(255,255,255,.75)}
+.stats{margin-top:32px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(min-width:640px){.stats{grid-template-columns:repeat(4,1fr);gap:12px}}
+.stat{border:0;border-radius:16px;background:rgba(255,255,255,.1);color:#fff;padding:12px;text-align:left}
+.stat:hover{background:rgba(255,255,255,.15)}
+@media(min-width:640px){.stat{padding:12px 16px}}
+.stat dt{font-size:12px;color:rgba(255,255,255,.7);display:flex;gap:6px;align-items:center}
+.stat dd{margin:4px 0 0;font-family:var(--serif);font-size:24px}
+@media(min-width:640px){.stat dd{font-size:30px}}
+/* sections */
+section.block{margin-top:40px}
+.sec-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.sec-head h2{font-family:var(--serif);font-size:24px;margin:0;font-weight:600;display:flex;gap:8px;align-items:center}
+@media(min-width:640px){.sec-head h2{font-size:30px}}
+.sec-head .hint{font-size:14px;color:var(--dim)}
+.grid{margin-top:16px;display:grid;gap:16px;list-style:none;padding:0}
+@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+@media(min-width:1024px){.grid{grid-template-columns:repeat(3,1fr)}}
+.grid.wall{gap:20px;margin-top:24px}
+.emptybox{margin-top:16px;border:1px dashed var(--border);border-radius:20px;background:var(--surface);padding:24px 20px;font-size:14px;color:var(--dim);line-height:1.7}
+/* category tiles */
+.tiles{margin-top:16px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+@media(min-width:640px){.tiles{gap:12px}}
+.tile{flex:0 0 calc((100% - 1.25rem)/3);border:0;border-radius:20px;background:var(--surface);color:var(--text);padding:16px 8px;text-align:center;box-shadow:var(--shadow)}
+@media(min-width:640px){.tile{flex-basis:calc((100% - 2.5rem)/4);padding:20px 16px}}
+@media(min-width:1024px){.tile{flex-basis:calc((100% - 5rem)/7)}}
+.tile.on{background:var(--accent);color:var(--on-accent)}
+.tile .ic{width:44px;height:44px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:22px}
+@media(min-width:640px){.tile .ic{width:48px;height:48px}}
+.tile.on .ic{background:rgba(255,255,255,.18)!important;color:inherit!important}
+.tile .en{margin-top:10px;min-height:2.5em;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;line-height:1.25}
+@media(min-width:640px){.tile .en{font-size:16px}}
+.tile .cn{margin-top:2px;font-size:11px;color:var(--dim)}
+@media(min-width:640px){.tile .cn{font-size:12px}}
+.tile.on .cn{color:inherit;opacity:.85}
+/* filter pills + search */
+.wall-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.countpill{border-radius:999px;background:var(--surface-alt);padding:2px 10px;font-size:12px;font-weight:500;color:var(--accent)}
+.wall-search{margin-left:auto;width:100%;position:relative}
+@media(min-width:640px){.wall-search{width:18rem}}
+.wall-search input{width:100%;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);padding:10px 16px 10px 40px;font-size:14px;box-shadow:var(--shadow);outline:none}
+.wall-search .icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--dim);font-size:14px}
+.pills{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}
+.pills button{border-radius:999px;padding:8px 16px;font-size:14px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.pills button.on{background:var(--panel);color:#fff;font-weight:500;border-color:var(--panel)}
+/* recipe card */
+.card{height:100%;overflow:hidden;border-radius:20px;background:var(--surface);box-shadow:var(--shadow);display:flex;flex-direction:column}
+.card:hover{box-shadow:var(--shadow-lg)}
+.card .art{position:relative;border:0;padding:0;width:100%;text-align:left;display:block}
+.card .art .frame{display:block;aspect-ratio:16/10;position:relative;overflow:hidden}
+.card.featured .art .frame{aspect-ratio:16/9}
+.card .art img{width:100%;height:100%;object-fit:cover;display:block}
+.dishart{height:100%;padding:16px 16px 48px;position:relative;overflow:hidden}
+.dishart .wm{position:absolute;right:-24px;bottom:-32px;font-size:130px;opacity:.15;line-height:1}
+.card.featured .dishart .wm{font-size:190px}
+.dishart .ic{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;font-size:28px}
+.dishart .nm{font-family:var(--serif);font-size:18px;margin-top:12px;font-weight:600}
+.card.featured .dishart .nm{font-size:24px}
+.dishart .en{font-size:14px;font-weight:500;margin-top:2px}
+.dishart .bl{font-size:12px;opacity:.75;margin-top:2px}
+.dishart .pend{font-size:11px;opacity:.6;margin-top:6px}
+.catpill{position:absolute;left:12px;top:12px;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:500;z-index:2}
+.heartbtn{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;backdrop-filter:blur(4px);font-size:19px;z-index:2}
+.wantbtn{position:absolute;right:12px;bottom:12px;display:inline-flex;gap:6px;align-items:center;border:0;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:500;background:rgba(0,0,0,.35);color:#fff;backdrop-filter:blur(4px);z-index:2}
+.wantbtn.on{background:var(--accent);color:var(--on-accent)}
+.card .body{border:0;background:none;color:inherit;width:100%;text-align:left;padding:16px 20px;flex:1}
+.card h3{font-family:var(--serif);font-size:20px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.card.featured h3{font-size:24px}
+.card .en2{margin-top:2px;font-size:14px;font-weight:500;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .desc{margin-top:4px;font-size:14px;line-height:1.6;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nosub{margin-top:8px;display:inline-flex;gap:6px;border-radius:999px;background:var(--surface-alt);padding:4px 10px;font-size:12px;font-weight:500;color:var(--accent)}
+.meta{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--dim)}
+.meta .fav{color:var(--want);font-weight:500}.meta .var{color:var(--accent);font-weight:500}
+.favsec{margin-top:56px}
+footer{margin-top:56px;text-align:center;font-size:13px;color:var(--dim)}
+/* detail overlay */
+#detail{display:none;position:fixed;inset:0;z-index:40;overflow-y:auto;background:var(--bg)}
+.detail-wrap{max-width:48rem;margin:0 auto;padding:0 16px 64px}
+@media(min-width:640px){.detail-wrap{padding:0 24px 64px}}
+.detail-bar{position:sticky;top:0;z-index:10;margin:0 -16px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+@media(min-width:640px){.detail-bar{margin:0 -24px;padding:12px 24px}}
+.back{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 16px;font-size:14px;box-shadow:var(--shadow)}
+.detail-bar .cat{font-family:var(--serif);font-size:16px;color:var(--dim)}
+.hero{margin-top:8px;overflow:hidden;border-radius:28px;box-shadow:var(--shadow-lg);aspect-ratio:16/10;position:relative}
+@media(min-width:640px){.hero{aspect-ratio:16/8}}
+.hero img{width:100%;height:100%;object-fit:cover;display:block}
+.hero .dishart{padding:24px}
+.detail-wrap h1{font-family:var(--serif);font-size:36px;margin:28px 0 0;font-weight:600}
+.detail-wrap .en{margin-top:6px;font-size:20px;font-weight:500;color:var(--dim)}
+.detail-wrap .desc{margin-top:12px;line-height:1.7;color:var(--dim)}
+.srcbtn{margin-top:12px;display:flex;gap:16px;align-items:center;border-radius:20px;background:var(--accent);color:var(--on-accent);padding:16px 20px;text-decoration:none;box-shadow:var(--shadow-lg)}
+.srcbtn .play{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+.srcbtn .t{font-size:16px;font-weight:600}
+.srcbtn .s{margin-top:2px;font-size:14px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srcbtn .ext{margin-left:auto;opacity:.8}
+.srcwrap{margin-top:24px}
+.metapills{margin-top:20px;display:flex;flex-wrap:wrap;gap:8px;font-size:14px}
+.metapills span{border-radius:999px;background:var(--surface);box-shadow:var(--shadow);padding:6px 12px}
+.metapills span.catp{font-weight:500;box-shadow:none}
+.oprow{margin-top:24px;display:flex;flex-wrap:wrap;gap:12px}
+.oprow button{border-radius:999px;padding:10px 20px;font-size:14px;font-weight:500;border:1px solid var(--border);background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.oprow button.favon{background:var(--want);color:#fff;border-color:var(--want)}
+.oprow button.wanton{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.dcard{margin-top:40px;border-radius:20px;background:var(--surface);padding:20px;box-shadow:var(--shadow)}
+@media(min-width:640px){.dcard{padding:20px 24px}}
+.dcard h3{font-family:var(--serif);font-size:24px;margin:0;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.dcard h3 .prog{font-family:var(--sans);font-size:12px;color:var(--dim);font-weight:400}
+.ing-head{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:16px;border-bottom:1px solid var(--border);padding-bottom:8px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.ing-head .l{padding-left:32px}
+.ing-row{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:12px 0;border:0;border-bottom:1px solid var(--border);background:none;color:inherit;text-align:left;font-size:15px}
+.ing-row:last-child{border-bottom:0}
+.ing-row .l{display:flex;gap:10px}
+.check{width:20px;height:20px;border-radius:6px;border:1px solid var(--border);flex:none;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--on-accent)}
+.done .check{background:var(--accent);border-color:var(--accent)}
+.done .txt{color:var(--dim);text-decoration:line-through}
+.ing-row .r{font-weight:500}
+ol.steps{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:24px}
+.step{width:100%;display:flex;gap:16px;border:0;background:none;color:inherit;text-align:left;padding:0}
+.step .num{width:32px;height:32px;border-radius:50%;background:var(--surface-alt);color:var(--accent);font-family:var(--serif);display:flex;align-items:center;justify-content:center;flex:none}
+.step.done .num{background:var(--accent);color:var(--on-accent)}
+.step .en-s{font-size:15px;font-weight:500;line-height:1.7}
+.step .zh-s{margin-top:4px;font-size:14px;color:var(--dim);line-height:1.7}
+.step.done .en-s,.step.done .zh-s{color:var(--dim);text-decoration:line-through}
+.tips{margin-top:24px;border-radius:20px;background:var(--surface-alt);padding:20px}
+@media(min-width:640px){.tips{padding:20px 24px}}
+.tips h3{font-family:var(--serif);font-size:20px;color:var(--accent);margin:0}
+.tips .en-t{margin-top:8px;font-size:15px;font-weight:500;white-space:pre-wrap;line-height:1.7}
+.tips .zh-t{margin-top:6px;font-size:14px;color:var(--dim);line-height:1.7;white-space:pre-wrap}
+.vtabs{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}
+.vtabs button{border-radius:999px;padding:8px 16px;font-size:14px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.vtabs button.on{background:var(--accent);color:var(--on-accent);font-weight:500;border-color:var(--accent)}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(16px);background:var(--panel);color:#fff;border-radius:999px;padding:10px 22px;font-size:14px;box-shadow:var(--shadow-lg);opacity:0;pointer-events:none;transition:.25s;z-index:60}
+#toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<main id="home"></main>
+<div id="detail"></div>
+<div id="toast"></div>
+<script>
+const CATS=[
+ {cn:'早餐',en:'Breakfast',icon:'🌅',tile:'#fdeeda',ink:'#b45f06',blurb:'醒来第一口'},
+ {cn:'肉类',en:'Meat',icon:'🥩',tile:'#fbe3e0',ink:'#a63a2e',blurb:'硬菜担当'},
+ {cn:'海鲜',en:'Seafood',icon:'🐟',tile:'#fce7ee',ink:'#ad2f5f',blurb:'鲜味担当'},
+ {cn:'蔬菜',en:'Vegetables',icon:'🥬',tile:'#e2f2e4',ink:'#2e7d46',blurb:'清爽时蔬'},
+ {cn:'主食',en:'Staples',icon:'🌾',tile:'#f7ecd2',ink:'#96700f',blurb:'饭面饼粥'},
+ {cn:'汤',en:'Soup',icon:'🍲',tile:'#efe6f7',ink:'#6d4a9e',blurb:'暖胃一碗'},
+ {cn:'养生茶和饮料',en:'Herbal Tea & Drinks',icon:'🥤',tile:'#eef0da',ink:'#67731c',blurb:'养生一杯'}];
+const catOf=cn=>CATS.find(c=>c.cn===cn)||{cn,en:cn,icon:'🍽️',tile:'#f3e7d7',ink:'#b4491f',blurb:''};
+let R=[],MENUS=[],filter='All',search='',menuDate=null,local={fav:{},want:{}},checked={};
+try{local=JSON.parse(localStorage.getItem('food-recipe-local')||'{"fav":{},"want":{}}')}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const isFav=r=>r.id in local.fav?local.fav[r.id]:!!r.favorite;
+const isWant=r=>r.id in local.want?local.want[r.id]:!!r.wantToEat;
+const hasImg=r=>r.imageUrl&&/^https?:/.test(r.imageUrl);
+function saveLocal(){try{localStorage.setItem('food-recipe-local',JSON.stringify(local))}catch(e){}}
+let toastT;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2000)}
+function hkToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Hong_Kong'}).format(new Date())}
+function addDays(ds,n){const d=new Date(ds+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+function fmtDate(ds){return new Date(ds+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}
+function matches(r,q){
+  if(!q.trim())return true;
+  const hay=[r.name,r.nameEn,r.description,r.category,catOf(r.category).en,...(r.ingredients||[]),...(r.ingredientsEn||[])].join(' ').toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every(w=>hay.includes(w));
+}
+fetch('data.json').then(r=>r.json()).then(d=>{
+  R=d.recipes;MENUS=d.menus||[];window._gen=(d.generatedAt||'').slice(0,10);
+  renderHome();
+  const h=location.hash.match(/#recipe-(\d+)/);if(h)openRecipe(+h[1],false);
+});
+
+function dishArt(r,large){
+  const c=catOf(r.category);
+  return `<span class="dishart" style="display:block;background:${c.tile};color:${c.ink}">
+    <span class="wm">${c.icon}</span><span class="ic">${c.icon}</span>
+    <span class="nm" style="display:block">${esc(r.name)}</span>
+    <span class="en" style="display:block">${esc(r.nameEn||'')}</span>
+    <span class="bl" style="display:block">${c.en} · ${c.blurb}</span>
+    <span class="pend" style="display:block">主图待补 · Photo from the original post to come</span></span>`;
+}
+function card(r,featured){
+  const c=catOf(r.category),vs=(r.variants||[]).length;
+  return `<li><article class="card ${featured?'featured':''}">
+   <div class="art"><button class="art" style="position:static" onclick="openRecipe(${r.id})"><span class="frame">${hasImg(r)?`<img src="${esc(r.imageUrl)}" alt="${esc(r.name)}" loading="lazy">`:dishArt(r)}</span></button>
+   <span class="catpill" style="background:${c.tile};color:${c.ink}">${c.en} ${c.cn}</span>
+   <button class="heartbtn" style="${isFav(r)?'color:#ff8fa3':''}" title="喜欢收藏" onclick="toggleFav(${r.id})">${isFav(r)?'❤️':'🤍'}</button>
+   <button class="wantbtn ${isWant(r)?'on':''}" onclick="toggleWant(${r.id})">🍴 ${isWant(r)?'已想吃':'想吃'}</button></div>
+   <button class="body" onclick="openRecipe(${r.id})"><h3>${esc(r.name)}</h3>
+   <div class="en2">${esc(r.nameEn||'')}</div>
+   ${r.description?`<div class="desc">${esc(r.description)}</div>`:''}
+   <div class="meta">
+     ${r.timeMinutes?`<span>🕐 ${r.timeMinutes} 分钟</span>`:''}
+     ${r.servings?`<span>👥 ${esc(r.servings)}</span>`:''}
+     ${r.difficulty?`<span>🔥 ${esc(r.difficulty)}</span>`:''}
+     ${vs>1?`<span class="var">${vs} 种做法</span>`:''}
+     ${isFav(r)?'<span class="fav">❤️ 喜欢收藏</span>':''}
+     ${r.cookedCount?`<span>做过 ${r.cookedCount} 次</span>`:''}
+   </div></button></article></li>`;
+}
+function menuDates(){
+  const today=hkToday();
+  return [...new Set(MENUS.map(m=>m.date))].sort().filter(x=>x>=today).slice(0,3);
+}
+function renderMenu(){
+  const today=hkToday(),dates=menuDates();
+  if(!menuDate||!dates.includes(menuDate))menuDate=dates[0]||today;
+  const heading=menuDate===today?"Today's Menu":menuDate===addDays(today,1)?"Tomorrow's Menu":'Menu for '+fmtDate(menuDate);
+  const label=ds=>ds===today?'Today':ds===addDays(today,1)?'Tomorrow':fmtDate(ds);
+  let h=`<section class="menu"><div class="menu-top">
+    <div class="menu-title"><span class="cal">📅</span><div><h1>${heading}</h1>
+    <div class="sub">${fmtDate(menuDate)} · Tap a dish to open its recipe. 点菜名看做法</div></div></div>
+    <div class="daytabs">${dates.map(ds=>`<button class="${ds===menuDate?'on':''}" onclick="menuDate='${ds}';renderHome()">${label(ds)}</button>`).join('')}</div></div>`;
+  const dayMenus=MENUS.filter(m=>m.date===menuDate);
+  if(!dayMenus.length){
+    h+=`<div class="nothing" style="margin-top:24px;padding:20px"><div style="font-size:18px;font-weight:600">No menu planned for today yet.</div></div>`;
+  }else{
+    h+='<div class="meals">';
+    for(const [key,en,cn,em] of [['breakfast','Breakfast','早餐','🌅'],['lunch','Lunch','午餐','☀️'],['dinner','Dinner','晚餐','🌙']]){
+      const items=dayMenus.filter(m=>m.meal===key).sort((a,b)=>a.sortOrder-b.sortOrder);
+      const note=items.map(i=>i.note||'').join(' ');
+      const who=/只有 ?yilei/.test(note)?'For Yilei':(/K总一人|只有K总/.test(note)?'For Krystal':'For Krystal &amp; Yilei');
+      h+=`<div class="meal"><h3>${em} ${en}<span>${cn}</span></h3><div class="who">${who}</div>`;
+      if(!items.length)h+='<div class="nothing">Nothing planned</div>';
+      for(const it of items){
+        const r=R.find(x=>x.id===it.recipeId);if(!r)continue;const c=catOf(r.category);
+        h+=`<button class="dishrow" onclick="openRecipe(${r.id})">
+          <span class="thumb" style="background:${c.tile};color:${c.ink}">${hasImg(r)?`<img src="${esc(r.imageUrl)}" alt="">`:c.icon}</span>
+          <span style="flex:1;min-width:0"><span class="en">${esc(r.nameEn||r.name)}</span>
+          <span class="cn" style="display:block">${esc(r.name)}${it.noteEn?' · '+esc(it.noteEn):''}</span></span>
+          <span class="chev">›</span></button>`;
+      }
+      h+='</div>';
+    }
+    h+='</div>';
+  }
+  const results=search?R.filter(r=>matches(r,search)):null;
+  h+=`<div class="menu-search"><div class="searchbox"><span class="icon">🔍</span>
+    <input id="menuSearch" placeholder="Search recipes in English — e.g. chicken wings" value="${esc(search)}" oninput="setSearch(this.value,'menuSearch')">
+    ${search?'<button class="clear" onclick="setSearch(\'\')">✕</button>':''}</div>`;
+  if(results){
+    h+=results.length?`<div class="found">${results.length} recipe${results.length>1?'s':''} found — tap to open</div>
+      <div class="search-results">${results.slice(0,8).map(r=>{const c=catOf(r.category);return `<button class="dishrow" onclick="openRecipe(${r.id})">
+        <span class="thumb" style="background:${c.tile};color:${c.ink}">${hasImg(r)?`<img src="${esc(r.imageUrl)}" alt="">`:c.icon}</span>
+        <span style="flex:1;min-width:0"><span class="en">${esc(r.nameEn||r.name)}</span>
+        <span class="cn" style="display:block">${esc(r.name)} · ${c.en}</span></span><span class="chev">›</span></button>`}).join('')}</div>`
+      :`<div class="found">No recipe matches “${esc(search)}”. Try a shorter word, like “chicken” or “egg”. 没找到，换个短一点的词试试。</div>`;
+  }
+  h+='</div></section>';
+  return h;
+}
+function setSearch(v,focusId){
+  search=v;renderHome();
+  if(focusId){const el=$(focusId);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}
+}
+function filtered(){
+  return R.filter(r=>{
+    if(filter==='Favourites'&&!isFav(r))return false;
+    if(filter==='Want'&&!isWant(r))return false;
+    if(!['All','Favourites','Want'].includes(filter)&&catOf(r.category).en!==filter)return false;
+    return matches(r,search);
+  });
+}
+function renderHome(){
+  const favs=R.filter(isFav).sort((a,b)=>String(b.favoritedAt||'').localeCompare(String(a.favoritedAt||'')));
+  const wants=R.filter(isWant);
+  const cooked=R.reduce((s,r)=>s+(r.cookedCount||0),0);
+  const wallTitle=filter==='All'?'全部菜谱 All Recipes':filter==='Favourites'?'喜欢收藏 Favourites':filter==='Want'?'想吃的菜 Want to Eat':filter+' '+(CATS.find(c=>c.en===filter)||{}).cn;
+  const list=filtered();
+  $('home').innerHTML=`
+  ${renderMenu()}
+  <header class="dash">
+    <div class="eyebrow">KRYSTAL × YILEI 的厨房</div>
+    <h2>把想吃的菜，一道道收进来</h2>
+    <p class="intro">小红书菜谱只发链接给小助理，就会整理成这里中英文对照的菜卡。点爱心是「喜欢收藏」：菜留在原来的栏目，同时汇到页面最后的喜欢收藏区；点「想吃」是近期想吃的清单。</p>
+    <dl class="stats">
+      <button class="stat" onclick="filter='All';renderHome()"><dt>📖 全部菜谱</dt><dd>${R.length}</dd></button>
+      <button class="stat" onclick="filter='Favourites';renderHome()"><dt>❤️ 喜欢收藏</dt><dd>${favs.length}</dd></button>
+      <button class="stat" onclick="filter='Want';renderHome()"><dt>🍴 想吃</dt><dd>${wants.length}</dd></button>
+      <button class="stat" onclick="filter='All';renderHome()"><dt>👨‍🍳 做过</dt><dd>${cooked}</dd></button>
+    </dl>
+  </header>
+  <section class="block">
+    <div class="sec-head"><h2><span style="color:var(--accent)">🍴</span>想吃清单</h2>
+    <span class="hint">${wants.length?wants.length+' 道等着被做出来':'点菜卡上的「想吃」，把近期想吃的标出来'}</span></div>
+    ${wants.length?`<ul class="grid">${wants.map((r,i)=>card(r,i===0)).join('')}</ul>`
+      :'<div class="emptybox">还没有想吃的菜。看到想吃的，点菜卡右下角的「想吃」，它就会出现在这里。</div>'}
+  </section>
+  <nav class="block">
+    <div class="sec-head"><h2>栏目</h2><span class="hint">点一下只看这一栏</span></div>
+    <div class="tiles">${CATS.map(c=>{const n=R.filter(r=>r.category===c.cn).length;const on=filter===c.en;
+      return `<button class="tile ${on?'on':''}" onclick="filter=${on?"'All'":"'"+c.en.replace(/'/g,"\\'")+"'"};renderHome()">
+      <span class="ic" style="background:${c.tile};color:${c.ink}">${c.icon}</span>
+      <span class="en">${c.en}</span><span class="cn" style="display:block">${c.cn} · ${n} 道</span></button>`}).join('')}
+    </div>
+  </nav>
+  <section class="block">
+    <div class="wall-head"><div class="sec-head"><h2>${wallTitle}</h2><span class="countpill">${list.length} 道</span></div>
+      <div class="wall-search"><span class="icon">🔍</span>
+      <input id="wallSearch" placeholder="Search 搜菜名、食材…" value="${esc(search)}" oninput="setSearch(this.value,'wallSearch')"></div></div>
+    <div class="pills">${['All','Favourites','Want',...CATS.map(c=>c.en)].map(p=>{
+      const label=p==='Favourites'?'Favourites 喜欢':p==='Want'?'Want to Eat 想吃':p;
+      return `<button class="${filter===p?'on':''}" onclick="filter='${p.replace(/'/g,"\\'")}';renderHome()">${label}</button>`}).join('')}
+    </div>
+    ${list.length?`<ul class="grid wall">${list.map(r=>card(r,false)).join('')}</ul>`
+      :'<div class="emptybox" style="text-align:center;padding:56px 20px">没有符合的菜，换个筛选或搜索词试试。No recipes match.</div>'}
+  </section>
+  <section class="block favsec">
+    <div class="sec-head"><h2><span style="color:var(--want)">❤️</span>喜欢收藏</h2>
+    <span class="hint">${favs.length} 道最喜欢的，最新收藏的排前面</span></div>
+    ${favs.length?`<ul class="grid">${favs.map(r=>card(r,false)).join('')}</ul>`
+      :'<div class="emptybox">还没有喜欢收藏。点菜卡右上角的爱心，最喜欢的菜就会汇到这里。</div>'}
+  </section>
+  <footer>Food recipe · ${R.length} recipes · updated ${window._gen||''} · 与 Space 每日同步</footer>`;
+}
+function toggleFav(id){const r=R.find(x=>x.id===id);local.fav[id]=!isFav(r);saveLocal();toast(local.fav[id]?'❤️ 已加入喜欢收藏':'已取消收藏');renderHome();if($('detail').style.display==='block')renderDetail(r)}
+function toggleWant(id){const r=R.find(x=>x.id===id);local.want[id]=!isWant(r);saveLocal();toast(local.want[id]?'🍴 已加入想吃清单':'已移出想吃清单');renderHome();if($('detail').style.display==='block')renderDetail(r)}
+
+let curId=null,curVariant=0;
+function openRecipe(id,push=true){
+  const r=R.find(x=>x.id===id);if(!r)return;
+  curId=id;curVariant=0;checked={};
+  if(push)history.pushState(null,'','#recipe-'+id);
+  renderDetail(r);
+  $('detail').style.display='block';$('detail').scrollTop=0;document.body.style.overflow='hidden';
+}
+function closeRecipe(){history.pushState(null,'',' ');$('detail').style.display='none';document.body.style.overflow='';renderHome()}
+window.addEventListener('popstate',()=>{const h=location.hash.match(/#recipe-(\d+)/);if(h)openRecipe(+h[1],false);else{$('detail').style.display='none';document.body.style.overflow=''}});
+function toggleCheck(k){checked[k]=!checked[k];renderDetail(R.find(x=>x.id===curId))}
+function renderDetail(r){
+  const c=catOf(r.category);
+  const vs=(r.variants&&r.variants.length)?r.variants:[r];
+  const v=vs[Math.min(curVariant,vs.length-1)];
+  const ing=v.ingredients||r.ingredients||[],ingEn=v.ingredientsEn||r.ingredientsEn||[];
+  const steps=v.steps||r.steps||[],stepsEn=v.stepsEn||r.stepsEn||[];
+  const ingDone=ing.filter((_,i)=>checked['i'+i]).length;
+  const stepDone=steps.filter((_,i)=>checked['s'+i]).length;
+  $('detail').innerHTML=`<div class="detail-wrap">
+   <div class="detail-bar"><button class="back" onclick="closeRecipe()">‹ 返回</button>
+   <span class="cat">${c.en} · ${c.cn}</span><span style="width:80px"></span></div>
+   <div class="hero">${hasImg(r)?`<img src="${esc(r.imageUrl)}" alt="${esc(r.name)}">`:dishArt(r,true)}</div>
+   <h1>${esc(r.name)}</h1><div class="en">${esc(r.nameEn||'')}</div>
+   ${r.description?`<p class="desc">${esc(r.description)}</p>`:''}
+   <div class="srcwrap">${vs.map((x,i)=>{
+     const src=x.sourceUrl||r.sourceUrl;if(!src)return'';
+     const label=x.sourceLabel||r.sourceLabel||'';
+     return `<a class="srcbtn" href="${esc(src)}" target="_blank" rel="noopener"><span class="play">▶</span>
+      <span style="min-width:0"><span class="t" style="display:block">${vs.length>1?'做法'+'一二三四五'[i]+' · ':''}Watch on Xiaohongshu 打开原帖</span>
+      <span class="s" style="display:block">${label?'跟着视频做 · '+esc(label):'跟着视频做 Cook along with the video'}</span></span>
+      <span class="ext">↗</span></a>`}).join('')}
+   </div>
+   <div class="metapills"><span class="catp" style="background:${c.tile};color:${c.ink}">${c.en} · ${c.cn}</span>
+     ${r.timeMinutes?`<span>🕐 约 ${r.timeMinutes} 分钟</span>`:''}
+     ${r.servings?`<span>👥 ${esc(r.servings)}</span>`:''}
+     ${r.difficulty?`<span>🔥 ${esc(r.difficulty)}</span>`:''}
+     ${r.cookedCount?`<span>做过 ${r.cookedCount} 次</span>`:''}</div>
+   <div class="oprow">
+     <button class="${isFav(r)?'favon':''}" onclick="toggleFav(${r.id})">${isFav(r)?'❤️ 已喜欢收藏':'🤍 喜欢收藏'}</button>
+     <button class="${isWant(r)?'wanton':''}" onclick="toggleWant(${r.id})">🍴 ${isWant(r)?'已标想吃':'想吃这道'}</button>
+   </div>
+   ${vs.length>1?`<div class="dcard" style="box-shadow:none;background:none;padding:0"><h3>这道菜有 ${vs.length} 种做法</h3>
+     <div class="vtabs">${vs.map((x,i)=>`<button class="${i===curVariant?'on':''}" onclick="curVariant=${i};checked={};renderDetail(R.find(y=>y.id===${r.id}))">做法${'一二三四五'[i]} · Method ${i+1}${x.label?' · '+esc(x.label):''}</button>`).join('')}</div></div>`:''}
+   <div class="dcard"><h3>Ingredients 食材 <span class="prog">${ingDone} / ${ing.length} ready · 备好点一下划掉</span></h3>
+     <div class="ing-head"><span class="l">中文</span><span>English</span></div>
+     ${ing.map((x,i)=>`<button class="ing-row ${checked['i'+i]?'done':''}" onclick="toggleCheck('i${i}')">
+       <span class="l"><span class="check">${checked['i'+i]?'✓':''}</span><span class="txt">${esc(x)}</span></span>
+       <span class="r txt">${esc(ingEn[i]||'—')}</span></button>`).join('')||'<p style="color:var(--dim)">原帖未标注 Not stated</p>'}
+   </div>
+   <div class="dcard"><h3>Method 做法 <span class="prog">${stepDone} / ${steps.length} done · 点一下标记完成</span></h3>
+     <ol class="steps">${steps.map((x,i)=>`<li><button class="step ${checked['s'+i]?'done':''}" onclick="toggleCheck('s${i}')">
+       <span class="num">${checked['s'+i]?'✓':i+1}</span>
+       <span>${stepsEn[i]?`<span class="en-s" style="display:block">${esc(stepsEn[i])}</span><span class="zh-s" style="display:block">${esc(x)}</span>`
+         :`<span class="en-s" style="display:block">${esc(x)}</span>`}</span></button></li>`).join('')}</ol>
+   </div>
+   ${(v.tips||r.tips)?`<div class="tips"><h3>Tips 小贴士</h3>
+     ${(v.tipsEn||r.tipsEn)?`<div class="en-t">${esc(v.tipsEn||r.tipsEn)}</div>`:''}
+     <div class="zh-t">${esc(v.tips||r.tips)}</div></div>`:''}
+  </div>`;
+}
+</script>
+</body>
+</html>
